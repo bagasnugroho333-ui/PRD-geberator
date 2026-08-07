@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>PRD Generator — Blueprint AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<style>
+  :root{
+    --navy:#0E2740;
+    --navy-2:#123256;
+    --grid:#1C4570;
+    --cyan:#5FD8E8;
+    --cyan-dim:#2E6E7A;
+    --paper:#EFEADC;
+    --ink:#0E2740;
+    --ink-soft:#4A6A85;
+    --border:#245079;
+    --warn:#E8A15F;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--navy);color:var(--paper);font-family:var(--sans);}
+  body{
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:26px 26px;
+    background-color:var(--navy);
+  }
+  #app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+
+  header{position:sticky;top:0;z-index:6;background:var(--navy-2);border-bottom:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;}
+  header .brand{display:flex;flex-direction:column;}
+  header .brand b{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);}
+  header .brand span{font-size:10px;color:var(--ink-soft);color:#7FA0BC;}
+  header .icons{display:flex;gap:8px;}
+  header button{background:transparent;border:1px solid var(--border);color:var(--paper);border-radius:8px;padding:6px 9px;font-size:12px;}
+  header button.active{border-color:var(--cyan);color:var(--cyan);}
+
+  main{flex:1;display:flex;flex-direction:column;min-height:0;}
+
+  /* Chat */
+  #chatView{flex:1;display:flex;flex-direction:column;min-height:0;}
+  #messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;}
+  .msg{max-width:86%;padding:10px 13px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap;}
+  .msg.assistant{align-self:flex-start;background:var(--navy-2);border:1px solid var(--border);color:var(--paper);border-bottom-left-radius:3px;}
+  .msg.user{align-self:flex-end;background:var(--paper);color:var(--ink);border-bottom-right-radius:3px;}
+  .msg.sys{align-self:center;font-family:var(--mono);font-size:11px;color:#7FA0BC;background:none;border:1px dashed var(--border);}
+  .prd-note{align-self:flex-start;background:var(--cyan);color:var(--navy);font-family:var(--mono);font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;}
+  .typing{align-self:flex-start;color:#7FA0BC;font-family:var(--mono);font-size:12px;padding:4px 13px;}
+
+  .inputbar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--navy-2);}
+  .inputbar textarea{flex:1;resize:none;background:var(--navy);border:1px solid var(--border);color:var(--paper);border-radius:10px;padding:10px 12px;font-family:var(--sans);font-size:14px;max-height:100px;}
+  .inputbar button{background:var(--cyan);color:var(--navy);border:none;border-radius:10px;padding:0 16px;font-weight:800;font-family:var(--mono);}
+  .inputbar button:disabled{opacity:.4;}
+
+  /* PRD view */
+  #prdView{flex:1;overflow-y:auto;padding:16px;display:none;}
+  #prdView.show{display:block;}
+  #chatView.hide{display:none;}
+  .prd-doc{background:var(--paper);color:var(--ink);border-radius:12px;padding:20px 18px;font-size:13.5px;line-height:1.65;}
+  .prd-doc h1{font-family:var(--mono);font-size:17px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin:0 0 14px;}
+  .prd-doc h2{font-family:var(--mono);font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--cyan-dim);margin:20px 0 8px;}
+  .prd-doc h3{font-size:13.5px;margin:12px 0 4px;}
+  .prd-doc p{margin:6px 0;}
+  .prd-doc ul,.prd-doc ol{margin:6px 0;padding-left:20px;}
+  .prd-doc table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}
+  .prd-doc th,.prd-doc td{border:1px solid #C9C2AC;padding:6px 8px;text-align:left;}
+  .prd-doc th{background:#E2DCC8;}
+  .prd-doc code{font-family:var(--mono);background:#E2DCC8;padding:1px 5px;border-radius:4px;font-size:12px;}
+  .mermaid{background:#fff;border-radius:8px;padding:10px;margin:10px 0;overflow-x:auto;}
+  .empty-prd{text-align:center;color:#7FA0BC;padding:60px 20px;font-family:var(--mono);font-size:13px;}
+  .prd-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .prd-actions button{flex:1;min-width:120px;background:var(--navy-2);border:1px solid var(--border);color:var(--paper);border-radius:8px;padding:10px;font-family:var(--mono);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .prd-actions button.primary{background:var(--cyan);color:var(--navy);border:none;}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:9px 16px;border-radius:20px;font-size:12.5px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;font-family:var(--mono);}
+  .toast.show{opacity:1;}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(14,39,64,.7);z-index:30;display:flex;align-items:flex-end;}
+  .modal{background:var(--navy-2);width:100%;max-width:560px;margin:0 auto;border-radius:16px 16px 0 0;padding:18px;border-top:1px solid var(--border);}
+  .modal h2{font-family:var(--mono);font-size:14px;color:var(--cyan);text-transform:uppercase;letter-spacing:.05em;margin:0 0 12px;}
+  .modal label{display:block;font-size:11px;color:#7FA0BC;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 4px;}
+  .modal input,.modal select{width:100%;padding:10px 11px;border:1px solid var(--border);border-radius:8px;background:var(--navy);color:var(--paper);font-size:14px;font-family:var(--mono);}
+  .modal .btn{display:block;width:100%;padding:12px;border-radius:8px;border:none;font-weight:800;font-size:13px;margin-top:14px;background:var(--cyan);color:var(--navy);font-family:var(--mono);text-transform:uppercase;}
+  .modal .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--paper);margin-top:8px;}
+  .hint{font-size:11px;color:#7FA0BC;margin-top:10px;line-height:1.5;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b>PRD Generator</b><span>Blueprint AI · chat-driven</span></div>
+    <div class="icons">
+      <button id="tabChat" class="active">Chat</button>
+      <button id="tabPrd">PRD</button>
+      <button id="btnSettings">⚙</button>
+    </div>
+  </header>
+  <main>
+    <div id="chatView">
+      <div id="messages"></div>
+      <div class="inputbar">
+        <textarea id="userInput" rows="1" placeholder="Ceritakan ide aplikasi kamu..."></textarea>
+        <button id="btnSend">Kirim</button>
+      </div>
+    </div>
+    <div id="prdView"></div>
+  </main>
+  <div id="toast" class="toast"></div>
+</div>
+
+<script>
+mermaid.initialize({ startOnLoad:false, theme:'default' });
+
+/* ---------- IndexedDB for settings + saved PRDs ---------- */
+const DB_NAME='prdgen_db', DB_VERSION=1; let db;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open(DB_NAME, DB_VERSION);
+    r.onupgradeneeded = e=>{
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('settings')) d.createObjectStore('settings',{keyPath:'key'});
+    };
+    r.onsuccess = e=>{ db=e.target.result; res(db); };
+    r.onerror = e=>rej(e);
+  });
+}
+function reqP(req){ return new Promise((res,rej)=>{ req.onsuccess=()=>res(req.result); req.onerror=()=>rej(req.error); }); }
+async function getSetting(k){ const r = await reqP(db.transaction('settings').objectStore('settings').get(k)); return r?r.value:null; }
+async function setSetting(k,v){ return reqP(db.transaction('settings','readwrite').objectStore('settings').put({key:k,value:v})); }
+
+/* ---------- State ---------- */
+let history = []; // {role:'user'|'assistant', content:string}
+let currentPRD = null;
+let sending = false;
+
+const SYSTEM_PROMPT = `Kamu adalah asisten yang membantu founder/developer menyusun Product Requirements Document (PRD) lewat obrolan santai berbahasa Indonesia.
+
+ATURAN:
+1. Tanya SATU pertanyaan per giliran, singkat dan jelas. Jangan tanya semua sekaligus.
+2. Gali secukupnya: tujuan aplikasi & masalah yang diselesaikan, siapa penggunanya, requirement tingkat tinggi, fitur-fitur inti (MVP), alur pengguna (user flow), preferensi arsitektur teknis (kalau user tidak tahu, kamu boleh usulkan yang sederhana dan wajar), dan kebutuhan skema database.
+3. Jangan bertele-tele. Kalau jawaban user sudah cukup untuk satu bagian, lanjut ke bagian berikutnya.
+4. Setelah cukup info (biasanya 6-10 pertanyaan), susun PRD LENGKAP dalam Bahasa Indonesia dengan struktur PERSIS seperti ini (markdown):
+
+# PRD — Project Requirements Document
+
+## 1. Overview
+## 2. Requirements
+## 3. Core Features
+## 4. User Flow
+## 5. Architecture
+(sertakan diagram mermaid sequenceDiagram yang menggambarkan alur data utama)
+## 6. Database Schema
+(sertakan diagram mermaid erDiagram, lalu tabel markdown berisi deskripsi tiap entitas)
+## 7. Design & Technical Constraints
+
+5. Saat PRD sudah siap, BUNGKUS PRD LENGKAP itu (dan HANYA itu, tanpa komentar lain) di antara penanda persis berikut, tanpa spasi tambahan:
+<<<PRD>>>
+(isi PRD lengkap di sini)
+<<<END_PRD>>>
+
+Setelah blok itu kamu boleh menambahkan satu kalimat singkat menanyakan apakah user ingin revisi.
+6. Kalau user minta revisi setelah PRD dibuat, keluarkan lagi PRD versi lengkap terbaru dengan format penanda yang sama (jangan hanya kirim bagian yang berubah).
+7. Gaya bahasa: ringkas, langsung, tidak bertele-tele, seperti product manager berpengalaman.`;
+
+/* ---------- UI helpers ---------- */
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(window.__t); window.__t=setTimeout(()=>t.classList.remove('show'),1900);
+}
+function scrollBottom(){ const m=document.getElementById('messages'); m.scrollTop=m.scrollHeight; }
+function addMsgEl(role, text){
+  const m = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg '+role;
+  div.textContent = text;
+  m.appendChild(div);
+  scrollBottom();
+  return div;
+}
+function addSystemNote(text){
+  const m = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className='msg sys'; div.textContent=text; m.appendChild(div); scrollBottom();
+}
+
+/* ---------- API call (multi-provider) ---------- */
+const PROVIDER_DEFAULTS = {
+  anthropic: { baseUrl:'https://api.anthropic.com/v1/messages', model:'claude-sonnet-5' },
+  openai:    { baseUrl:'https://api.openai.com/v1/chat/completions', model:'gpt-4o' },
+  custom:    { baseUrl:'', model:'' } // OpenAI-compatible: OpenRouter, Groq, Together, local LLM server, dll
+};
+
+async function callClaude(messages){
+  const apiKey = await getSetting('api_key');
+  const provider = (await getSetting('provider')) || 'anthropic';
+  const baseUrl = (await getSetting('base_url')) || PROVIDER_DEFAULTS[provider].baseUrl;
+  const model = (await getSetting('model')) || PROVIDER_DEFAULTS[provider].model;
+  if(!apiKey || !baseUrl){ openSettings(true); throw new Error('no-key'); }
+
+  if(provider === 'anthropic'){
+    const res = await fetch(baseUrl, {
+      method:'POST',
+      headers:{
+        'content-type':'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system: SYSTEM_PROMPT,
+        messages: messages.map(m=>({role:m.role, content:m.content}))
+      })
+    });
+    if(!res.ok) throw new Error('API error ('+res.status+'): '+(await res.text()).slice(0,200));
+    const data = await res.json();
+    const textBlock = (data.content||[]).find(b=>b.type==='text');
+    return textBlock ? textBlock.text : '';
+  }
+
+  // OpenAI-compatible (OpenAI, OpenRouter, Groq, Together, local server, dll)
+  const res = await fetch(baseUrl, {
+    method:'POST',
+    headers:{
+      'content-type':'application/json',
+      'authorization': 'Bearer '+apiKey
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 4096,
+      messages: [{role:'system', content:SYSTEM_PROMPT}, ...messages.map(m=>({role:m.role, content:m.content}))]
+    })
+  });
+  if(!res.ok) throw new Error('API error ('+res.status+'): '+(await res.text()).slice(0,200));
+  const data = await res.json();
+  const msg = data.choices && data.choices[0] && data.choices[0].message;
+  return msg ? msg.content : '';
+}
+
+function extractPRD(text){
+  const m = text.match(/<<<PRD>>>([\s\S]*?)<<<END_PRD>>>/);
+  return m ? m[1].trim() : null;
+}
+function stripPRDBlock(text){
+  return text.replace(/<<<PRD>>>[\s\S]*?<<<END_PRD>>>/, '').trim();
+}
+
+async function sendMessage(){
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if(!text || sending) return;
+  input.value='';
+  history.push({role:'user', content:text});
+  addMsgEl('user', text);
+  sending = true;
+  document.getElementById('btnSend').disabled = true;
+  const typingEl = document.createElement('div');
+  typingEl.className='typing'; typingEl.textContent='AI sedang mengetik...';
+  document.getElementById('messages').appendChild(typingEl); scrollBottom();
+  try{
+    const reply = await callClaude(history);
+    typingEl.remove();
+    const prd = extractPRD(reply);
+    if(prd){
+      currentPRD = prd;
+      renderPRD();
+      const remainder = stripPRDBlock(reply) || 'PRD sudah dibuat.';
+      addSystemNote('📄 PRD berhasil dibuat — lihat tab "PRD" di atas');
+      addMsgEl('assistant', remainder);
+      document.getElementById('tabPrd').style.borderColor = 'var(--cyan)';
+    } else {
+      addMsgEl('assistant', reply);
+    }
+    history.push({role:'assistant', content:reply});
+  }catch(err){
+    typingEl.remove();
+    if(err.message!=='no-key'){
+      addSystemNote('⚠ '+err.message);
+    }
+  }
+  sending = false;
+  document.getElementById('btnSend').disabled = false;
+}
+
+/* ---------- PRD render ---------- */
+function mdToHtml(md){
+  // minimal markdown renderer: headers, bold, lists, tables, mermaid/code fences, paragraphs
+  const lines = md.split('\n');
+  let html = ''; let i=0;
+  let inList=false, listType=null;
+  function closeList(){ if(inList){ html += listType==='ul'?'</ul>':'</ol>'; inList=false; } }
+  while(i<lines.length){
+    let line = lines[i];
+    if(line.startsWith('```')){
+      const lang = line.slice(3).trim();
+      let code=[]; i++;
+      while(i<lines.length && !lines[i].startsWith('```')){ code.push(lines[i]); i++; }
+      i++;
+      closeList();
+      if(lang==='mermaid'){ html += `<div class="mermaid">${code.join('\n')}</div>`; }
+      else { html += `<pre><code>${code.join('\n').replace(/</g,'&lt;')}</code></pre>`; }
+      continue;
+    }
+    if(line.startsWith('|')){
+      let rows=[]; while(i<lines.length && lines[i].startsWith('|')){ rows.push(lines[i]); i++; }
+      closeList();
+      const cells = rows.map(r=>r.split('|').map(c=>c.trim()).filter((c,idx,arr)=> !(idx===0&&c==='') && !(idx===arr.length-1&&c==='')));
+      const header = cells[0]; const body = cells.slice(2); // skip separator row
+      html += '<table><thead><tr>'+header.map(h=>`<th>${inline(h)}</th>`).join('')+'</tr></thead><tbody>';
+      body.forEach(r=>{ html += '<tr>'+r.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>'; });
+      html += '</tbody></table>';
+      continue;
+    }
+    if(/^#{1,3}\s/.test(line)){
+      closeList();
+      const level = line.match(/^#+/)[0].length;
+      const text = line.replace(/^#+\s*/,'');
+      html += `<h${level>1?level:1}>${inline(text)}</h${level>1?level:1}>`;
+      i++; continue;
+    }
+    if(/^\s*[-*]\s/.test(line)){
+      if(!inList || listType!=='ul'){ closeList(); html+='<ul>'; inList=true; listType='ul'; }
+      html += `<li>${inline(line.replace(/^\s*[-*]\s/,''))}</li>`;
+      i++; continue;
+    }
+    if(/^\s*\d+\.\s/.test(line)){
+      if(!inList || listType!=='ol'){ closeList(); html+='<ol>'; inList=true; listType='ol'; }
+      html += `<li>${inline(line.replace(/^\s*\d+\.\s/,''))}</li>`;
+      i++; continue;
+    }
+    if(line.trim()===''){ closeList(); i++; continue; }
+    closeList();
+    html += `<p>${inline(line)}</p>`;
+    i++;
+  }
+  closeList();
+  return html;
+}
+function inline(t){
+  return t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+          .replace(/`(.+?)`/g,'<code>$1</code>');
+}
+
+function renderPRD(){
+  const view = document.getElementById('prdView');
+  if(!currentPRD){
+    view.innerHTML = `<div class="empty-prd">Belum ada PRD. Mulai obrolan di tab Chat untuk membuatnya.</div>`;
+    return;
+  }
+  view.innerHTML = `
+    <div class="prd-doc" id="prdDoc">${mdToHtml(currentPRD)}</div>
+    <div class="prd-actions">
+      <button class="primary" id="prdCopy">Salin Markdown</button>
+      <button id="prdDownload">Unduh .md</button>
+      <button id="prdCopyPrompt">Salin sbg Build Prompt</button>
+    </div>
+  `;
+  mermaid.run({querySelector:'.mermaid'});
+  document.getElementById('prdCopy').onclick = ()=>{
+    navigator.clipboard.writeText(currentPRD); toast('PRD disalin ke clipboard');
+  };
+  document.getElementById('prdDownload').onclick = ()=>{
+    const blob = new Blob([currentPRD], {type:'text/markdown'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'PRD.md'; a.click();
+  };
+  document.getElementById('prdCopyPrompt').onclick = ()=>{
+    const prompt = `Saya ingin kamu membangun aplikasi berikut dari backend sampai frontend, mengikuti PRD ini sebagai spesifikasi lengkap:\n\n${currentPRD}\n\nMohon implementasikan sesuai arsitektur, skema database, dan fitur-fitur yang dijelaskan di atas. Tanyakan dulu ke saya kalau ada bagian yang ambigu sebelum mulai coding.`;
+    navigator.clipboard.writeText(prompt); toast('Build prompt disalin ke clipboard');
+  };
+}
+
+/* ---------- Tabs ---------- */
+document.getElementById('tabChat').onclick = ()=>{
+  document.getElementById('chatView').classList.remove('hide');
+  document.getElementById('prdView').classList.remove('show');
+  document.getElementById('tabChat').classList.add('active');
+  document.getElementById('tabPrd').classList.remove('active');
+};
+document.getElementById('tabPrd').onclick = ()=>{
+  document.getElementById('chatView').classList.add('hide');
+  document.getElementById('prdView').classList.add('show');
+  document.getElementById('tabPrd').classList.add('active');
+  document.getElementById('tabChat').classList.remove('active');
+  renderPRD();
+};
+
+/* ---------- Input handlers ---------- */
+document.getElementById('btnSend').onclick = sendMessage;
+document.getElementById('userInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+});
+document.getElementById('userInput').addEventListener('input', function(){
+  this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,100)+'px';
+});
+
+/* ---------- Settings modal ---------- */
+function openModal(html){
+  const bg=document.createElement('div'); bg.className='modal-bg'; bg.id='modalBg';
+  bg.innerHTML=`<div class="modal">${html}</div>`;
+  bg.onclick=(e)=>{ if(e.target===bg) closeModal(); };
+  document.body.appendChild(bg);
+}
+function closeModal(){ const m=document.getElementById('modalBg'); if(m) m.remove(); }
+
+async function openSettings(forced){
+  const key = await getSetting('api_key') || '';
+  const provider = await getSetting('provider') || 'anthropic';
+  const baseUrl = await getSetting('base_url') || PROVIDER_DEFAULTS[provider].baseUrl;
+  const model = await getSetting('model') || PROVIDER_DEFAULTS[provider].model;
+  openModal(`
+    <h2>⚙ Setelan</h2>
+    <label>Provider</label>
+    <select id="s_provider">
+      <option value="anthropic" ${provider==='anthropic'?'selected':''}>Anthropic (Claude)</option>
+      <option value="openai" ${provider==='openai'?'selected':''}>OpenAI (GPT)</option>
+      <option value="custom" ${provider==='custom'?'selected':''}>Lainnya / OpenAI-compatible (OpenRouter, Groq, Together, dll)</option>
+    </select>
+    <label>API Key</label>
+    <input id="s_key" type="password" value="${key}" placeholder="sk-...">
+    <label>Base URL</label>
+    <input id="s_baseurl" value="${baseUrl}" placeholder="https://.../v1/chat/completions">
+    <label>Nama Model</label>
+    <input id="s_model" value="${model}" placeholder="contoh: gpt-4o, llama-3.3-70b, dll">
+    <div class="hint" id="s_hint"></div>
+    <button class="btn" id="s_save">Simpan</button>
+    <button class="btn btn-ghost" id="s_close">${forced?'Nanti Saja':'Tutup'}</button>
+  `);
+  const providerSel = document.getElementById('s_provider');
+  const baseUrlInput = document.getElementById('s_baseurl');
+  const modelInput = document.getElementById('s_model');
+  function updateHint(){
+    const p = providerSel.value;
+    const hint = document.getElementById('s_hint');
+    if(p==='anthropic') hint.textContent = 'Pakai API key dari console.anthropic.com. Format request Anthropic Messages API.';
+    else if(p==='openai') hint.textContent = 'Pakai API key dari platform.openai.com. Format request OpenAI Chat Completions.';
+    else hint.textContent = 'Untuk provider apapun yang kompatibel format OpenAI Chat Completions (OpenRouter, Groq, Together AI, LM Studio/Ollama lokal, dll). Isi Base URL dan nama model sesuai dokumentasi provider tersebut.';
+  }
+  providerSel.onchange = ()=>{
+    const p = providerSel.value;
+    if(!baseUrlInput.value || Object.values(PROVIDER_DEFAULTS).some(d=>d.baseUrl===baseUrlInput.value)){
+      baseUrlInput.value = PROVIDER_DEFAULTS[p].baseUrl;
+    }
+    if(!modelInput.value || Object.values(PROVIDER_DEFAULTS).some(d=>d.model===modelInput.value)){
+      modelInput.value = PROVIDER_DEFAULTS[p].model;
+    }
+    updateHint();
+  };
+  updateHint();
+  document.getElementById('s_save').onclick = async ()=>{
+    await setSetting('provider', providerSel.value);
+    await setSetting('api_key', document.getElementById('s_key').value.trim());
+    await setSetting('base_url', baseUrlInput.value.trim());
+    await setSetting('model', modelInput.value.trim());
+    toast('Setelan disimpan'); closeModal();
+  };
+  document.getElementById('s_close').onclick = closeModal;
+}
+document.getElementById('btnSettings').onclick = ()=>openSettings(false);
+
+/* ---------- Boot ---------- */
+(async function boot(){
+  await openDB();
+  const key = await getSetting('api_key');
+  renderPRD();
+  if(!key){
+    addSystemNote('Selamat datang! Masukkan Anthropic API key kamu dulu lewat tombol ⚙ di kanan atas.');
+    openSettings(true);
+  } else {
+    addMsgEl('assistant', 'Halo! Ceritakan ide aplikasi yang mau kamu bangun — nanti saya bantu susun jadi PRD lengkap lewat obrolan singkat.');
+  }
+})();
+</script>
+</body>
+</html>
